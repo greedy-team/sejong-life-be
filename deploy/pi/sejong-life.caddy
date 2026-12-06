@@ -1,0 +1,8 @@
+# moondeuk-dev Caddy 에 import 되는 세종라이프 사이트 블록.
+# 파이의 /home/jh/moondeuk-dev/caddy/sejong-life.caddy 로 둔다.
+# 가비아 DNS: api.sejonglife.site  CNAME  jh-devnet.iptime.org
+api.sejonglife.site {
+	encode gzip
+	# 프록시 대상(sejong-blue 또는 sejong-green) — deploy.sh 가 배포 때마다 바꿔 쓰고 reload 한다
+	import sejong-life-upstream.caddy
+}
