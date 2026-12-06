@@ -14,14 +14,15 @@ GitHub Actions ──(tailscale tag:ci, devlab:22 만 허용)──▶ ci-entry.
 | 파일 | 내용 |
 |---|---|
 | `docker-compose.yml`, `deploy.sh`, `ci-entry.sh`, `config/application.yml` | 이 폴더와 같다. 바꾸면 파이에 직접 복사한다 (CI 는 이 파일들을 보내지 않는다) |
-| `app.env` | 비밀값 (`app.env.example` 참고, chmod 600). git 에 없다 |
+| `app.env` | 비밀값 — DB·JWT·카카오 로그인·S3 키 (`app.env.example` 참고, chmod 600). git 에 없다 |
+| `ci.env` | 네이버·카카오·구글 API 키. 배포 때 GitHub 시크릿에서 `ci-entry.sh` 가 써 준다 (손으로 고치지 않는다) |
 | `logs/` | 앱 로그 (logback 파일) |
 
 배포 키는 `~/.ssh/authorized_keys` 에 `restrict,command="/home/jh/sejong-life/ci-entry.sh"` 로 묶여 있다.
 
 ## Caddy (moondeuk-dev 와 공유)
 - `~/moondeuk-dev/docker-compose.yml` 의 caddy 가 `edge` 네트워크에 붙어 있다.
-- `~/moondeuk-dev/caddy/sejong-life.caddy` — 사이트 블록 (이 폴더의 `sejong-life.caddy`)
+- `~/moondeuk-dev/caddy/sejong-life.caddy` — 사이트 블록 (이 폴더의 `sejong-life.caddy`, CORS 포함). caddy/ 는 root 소유라 `sudo cp` 후 `caddy reload`
 - `~/moondeuk-dev/caddy/sejong-life-upstream.caddy` — 프록시 대상. `deploy.sh` 가 배포마다 바꿔 쓰고 reload 한다.
 - `~/moondeuk-dev/Caddyfile` 끝에 `import sejong-life.caddy` 한 줄 (moondeuk deploy.sh 가 이 파일을 caddy/ 로 복사하므로 원본에 넣는다)
 
