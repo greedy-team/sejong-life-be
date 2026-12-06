@@ -6,6 +6,8 @@ build/
 !**/src/test/**/build/
 application.yml
 application-*.yml
+# 라즈베리파이 운영 설정 — 비밀값 없이 ${ENV} 만 참조한다 (비밀값은 파이의 app.env)
+!deploy/pi/config/application.yml
 
 # Environment variables
 .env

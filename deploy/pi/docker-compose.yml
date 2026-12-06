@@ -1,0 +1,91 @@
+# 세종라이프 운영 (라즈베리파이 devlab) — API · MySQL · Redis.
+# 앱은 sejong-blue · sejong-green 두 자리 중 한쪽만 떠 있다. 배포는 ./deploy.sh <이미지 태그>.
+# 80/443 은 moondeuk-dev 의 Caddy 를 같이 쓴다: Caddy 와 앱이 외부 네트워크 "edge" 로 연결된다.
+#   서비스 이름을 app-blue 로 짓지 않는 이유 — moondeuk 앱과 edge 네트워크에서 DNS 이름이 겹친다.
+name: sejong-life
+
+x-app: &app
+  image: sejonglife/sejong-life:${APP_VERSION:?deploy.sh 로 실행할 것}
+  restart: unless-stopped
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  mem_limit: 1280m
+  stop_grace_period: 60s
+  env_file:
+    - path: ./app.env
+    # 네이버·카카오·구글 API 키 — 배포 때 GitHub 시크릿에서 ci-entry.sh 가 써 준다
+    - path: ./ci.env
+      required: false
+  environment:
+    # 힙 = 컨테이너 램의 60% (약 770MB)
+    JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+  volumes:
+    - ./config/application.yml:/app/config/application.yml:ro
+    - ./logs:/app/logs
+  networks:
+    - default
+    - edge
+  healthcheck:
+    test: ["CMD-SHELL", "curl -sf http://localhost:9091/actuator/health || exit 1"]
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 90s
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: sejong_life
+      MYSQL_USER: ${DB_USERNAME:?app.env 필요}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?app.env 필요}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?app.env 필요}
+      TZ: Asia/Seoul
+    command:
+      - --innodb-buffer-pool-size=128M
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    # 관리용으로 파이 안에서만 (moondeuk MySQL 이 3306 을 쓰므로 3307)
+    ports:
+      - "127.0.0.1:3307:3306"
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    mem_limit: 128m
+
+  sejong-blue:
+    <<: *app
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+      SPRING_PROFILES_ACTIVE: blue
+
+  sejong-green:
+    <<: *app
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+      SPRING_PROFILES_ACTIVE: green
+
+networks:
+  edge:
+    name: edge
+    external: true
+
+volumes:
+  mysql-data:
+  redis-data:
