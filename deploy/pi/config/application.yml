@@ -1,0 +1,89 @@
+# 운영(라즈베리파이) 설정 — 비밀값은 넣지 않는다.
+# ${...} 값은 파이의 ~/sejong-life/app.env 에서 환경변수로 들어온다 (app.env.example 참고).
+# 컨테이너의 /app/config/application.yml 로 마운트된다.
+
+spring:
+  application:
+    name: sejong-life-be
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://mysql:3306/sejong_life?useSSL=false&serverTimezone=Asia/Seoul&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+
+  data:
+    redis:
+      host: redis
+      port: 6379
+
+  jpa:
+    hibernate:
+      # 원본 운영 설정을 잃어버려 기존과 같은 동작(update)으로 둔다. 스키마 관리 도구 도입 시 validate 로 바꿀 것
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+# 액추에이터는 별도 포트 — Caddy 는 8080 만 프록시하므로 밖에서 보이지 않는다
+management:
+  server:
+    port: 9091
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 3600000
+  signup-expiration: 600000
+  refresh-expiration: 1209600000
+
+cookie:
+  secure: true
+
+cloud:
+  aws:
+    s3:
+      bucket: sejong-life-images
+    region:
+      static: ap-northeast-2
+
+external:
+  naver:
+    client-id: ${NAVER_CLIENT_ID}
+    client-secret: ${NAVER_CLIENT_SECRET}
+  kakao:
+    rest-api-key: ${KAKAO_REST_API_KEY}
+  google:
+    api-key: ${GOOGLE_MAPS_API_KEY}
+
+oauth:
+  kakao:
+    client-id: ${KAKAO_OAUTH_CLIENT_ID}
+    client-secret: ${KAKAO_OAUTH_CLIENT_SECRET}
+    redirect-uri: ${KAKAO_OAUTH_REDIRECT_URI}
+    token-uri: https://kauth.kakao.com/oauth/token
+    user-info-uri: https://kapi.kakao.com/v2/user/me
+
+swagger:
+  servers:
+    - url: https://api.sejonglife.site

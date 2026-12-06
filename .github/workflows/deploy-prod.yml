@@ -62,6 +62,11 @@ jobs:
         if: always()
         run: docker compose down
 
+      - name: QEMU 설정 (arm64 이미지 빌드용)
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - name: 도커 설정
         uses: docker/setup-buildx-action@v3
 
@@ -71,41 +76,53 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_ACCESSTOKEN }}
 
+      # 운영 서버는 라즈베리파이(arm64). 커밋 SHA 태그로 배포하고, prod 태그는 최신 표시용
       - name: 도커 이미지 빌드 및 푸시
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./Dockerfile
+          platforms: linux/arm64
           push: true
-          tags: sejonglife/sejong-life:prod
-
-      - name: 도커 컴포즈 파일 서버 전송
-        uses: appleboy/scp-action@master
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
-          key: ${{ secrets.EC2_PRIVATE_KEY }}
-          source: "deploy/prod/docker-compose-prod.yml,deploy/prod/deploy.sh"
-          strip_components: 2
-          target: "~"
+          tags: |
+            sejonglife/sejong-life:${{ github.sha }}
+            sejonglife/sejong-life:prod
 
 
   cd:
     needs: ci
     runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
     steps:
-      - name: 도커 컨테이너 실행
-        uses: appleboy/ssh-action@master
+      # 러너를 tailnet 에 임시 기기(tag:ci)로 붙인다. ACL 상 tag:ci 는 devlab:22 만 접근 가능
+      - name: Tailscale 연결
+        uses: tailscale/github-action@v3
         with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USERNAME }}
-          key: ${{ secrets.EC2_PRIVATE_KEY }}
-          script: |
-            cd ~
-            chmod +x deploy.sh
-            export NAVER_CLIENT_ID='${{ secrets.NAVER_CLIENT_ID }}'
-            export NAVER_CLIENT_SECRET='${{ secrets.NAVER_CLIENT_SECRET }}'
-            export KAKAO_REST_API_KEY='${{ secrets.KAKAO_REST_API_KEY }}'
-            export GOOGLE_MAPS_API_KEY='${{ secrets.GOOGLE_MAPS_API_KEY }}'
-            ./deploy.sh
-            
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      # 배포 키는 파이에서 ci-entry.sh 로만 묶여 있어 "deploy <SHA>" 외의 명령은 거부된다.
+      # 외부 API 키는 표준입력으로 넘기고, ci-entry.sh 가 허용된 키만 파이의 ci.env 에 쓴다.
+      - name: 라즈베리파이 배포
+        env:
+          PI_SSH_KEY: ${{ secrets.PI_SSH_KEY }}
+          PI_KNOWN_HOSTS: ${{ secrets.PI_KNOWN_HOSTS }}
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$PI_SSH_KEY" > ~/.ssh/pi_deploy && chmod 600 ~/.ssh/pi_deploy
+          printf '%s\n' "$PI_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s=%s\n' \
+              NAVER_CLIENT_ID "$NAVER_CLIENT_ID" \
+              NAVER_CLIENT_SECRET "$NAVER_CLIENT_SECRET" \
+              KAKAO_REST_API_KEY "$KAKAO_REST_API_KEY" \
+              GOOGLE_MAPS_API_KEY "$GOOGLE_MAPS_API_KEY" \
+          | ssh -i ~/.ssh/pi_deploy -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o HostKeyAlias=devlab.tail580f9a.ts.net \
+              jh@100.96.112.35 "deploy ${{ github.sha }}"
