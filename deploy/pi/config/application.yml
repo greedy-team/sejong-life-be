@@ -23,7 +23,7 @@ spring:
     hibernate:
       # 원본 운영 설정을 잃어버려 기존과 같은 동작(update)으로 둔다. 스키마 관리 도구 도입 시 validate 로 바꿀 것
       ddl-auto: update
-    open-in-view: false
+    # open-in-view 는 기본값(true) 유지 — 리뷰 조회 등이 응답 직렬화 시점의 지연 로딩에 기대고 있다
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
