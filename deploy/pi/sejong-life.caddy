@@ -1,8 +1,33 @@
 # moondeuk-dev Caddy 에 import 되는 세종라이프 사이트 블록.
-# 파이의 /home/jh/moondeuk-dev/caddy/sejong-life.caddy 로 둔다.
+# 파이의 /home/jh/moondeuk-dev/caddy/sejong-life.caddy 로 둔다 (root 소유 — sudo 로 복사 후 caddy reload).
 # 가비아 DNS: api.sejonglife.site  CNAME  jh-devnet.iptime.org
 api.sejonglife.site {
 	encode gzip
+
+	# CORS — 프론트(sejonglife.site, Vercel)가 브라우저에서 쿠키를 포함해(withCredentials) 직접 호출한다.
+	# 백엔드 코드에 CORS 설정이 없어 예전 EC2 의 Nginx 가 하던 일을 여기서 한다.
+	@front header_regexp front Origin ^https://(www\.)?sejonglife\.site$
+	@preflight {
+		method OPTIONS
+		header_regexp preflight Origin ^https://(www\.)?sejonglife\.site$
+	}
+	handle @preflight {
+		header {
+			Access-Control-Allow-Origin {http.request.header.Origin}
+			Access-Control-Allow-Credentials true
+			Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+			Access-Control-Allow-Headers {http.request.header.Access-Control-Request-Headers}
+			Access-Control-Max-Age 3600
+			Vary Origin
+		}
+		respond 204
+	}
+	header @front {
+		Access-Control-Allow-Origin {http.request.header.Origin}
+		Access-Control-Allow-Credentials true
+		Vary Origin
+	}
+
 	# 프록시 대상(sejong-blue 또는 sejong-green) — deploy.sh 가 배포 때마다 바꿔 쓰고 reload 한다
 	import sejong-life-upstream.caddy
 }
