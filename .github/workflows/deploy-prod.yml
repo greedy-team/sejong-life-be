@@ -104,15 +104,25 @@ jobs:
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      # 배포 키는 파이에서 ci-entry.sh 로만 묶여 있어 "deploy <SHA>" 외의 명령은 거부된다
+      # 배포 키는 파이에서 ci-entry.sh 로만 묶여 있어 "deploy <SHA>" 외의 명령은 거부된다.
+      # 외부 API 키는 표준입력으로 넘기고, ci-entry.sh 가 허용된 키만 파이의 ci.env 에 쓴다.
       - name: 라즈베리파이 배포
         env:
           PI_SSH_KEY: ${{ secrets.PI_SSH_KEY }}
           PI_KNOWN_HOSTS: ${{ secrets.PI_KNOWN_HOSTS }}
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
           install -d -m 700 ~/.ssh
           printf '%s\n' "$PI_SSH_KEY" > ~/.ssh/pi_deploy && chmod 600 ~/.ssh/pi_deploy
           printf '%s\n' "$PI_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/pi_deploy -o IdentitiesOnly=yes -o BatchMode=yes \
+          printf '%s=%s\n' \
+              NAVER_CLIENT_ID "$NAVER_CLIENT_ID" \
+              NAVER_CLIENT_SECRET "$NAVER_CLIENT_SECRET" \
+              KAKAO_REST_API_KEY "$KAKAO_REST_API_KEY" \
+              GOOGLE_MAPS_API_KEY "$GOOGLE_MAPS_API_KEY" \
+          | ssh -i ~/.ssh/pi_deploy -o IdentitiesOnly=yes -o BatchMode=yes \
               -o HostKeyAlias=devlab.tail580f9a.ts.net \
               jh@100.96.112.35 "deploy ${{ github.sha }}"
